@@ -1,0 +1,9 @@
+{
+  "entry": "euro-hinge",
+  "params": { "placement": "Top", "ov_side": "0", "ov_top": "0", "ov_bot": "0" },
+  "expect": {
+    "model": {
+      "total": { "volume_mm3": 5957371.2634 }
+    }
+  }
+}
