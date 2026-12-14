@@ -1,0 +1,10 @@
+{
+  "entry": "euro-hinge",
+  "params": { "doors_per": "2" },
+  "expect": {
+    "model": {
+      "body_count": 2,
+      "total": { "volume_mm3": 6604240.627 }
+    }
+  }
+}

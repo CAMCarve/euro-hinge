@@ -1,0 +1,52 @@
+{
+  "commands": [
+    { "command": "parameters.add", "params": { "name": "FrameW", "expression": "450 mm" } },
+    { "command": "parameters.add", "params": { "name": "FrameH", "expression": "700 mm" } },
+    { "command": "parameters.add", "params": { "name": "OvSide", "expression": "16 mm" } },
+    { "command": "parameters.add", "params": { "name": "OvTop",  "expression": "16 mm" } },
+    { "command": "parameters.add", "params": { "name": "OvBot",  "expression": "16 mm" } },
+    { "command": "parameters.add", "params": { "name": "DoorT",  "expression": "19 mm" } },
+    { "command": "parameters.add", "params": { "name": "N", "expression": "2", "unit": "" } },
+    { "command": "parameters.add", "params": { "name": "CornerInset", "expression": "88.9 mm" } },
+    { "command": "parameters.add", "params": { "name": "Gap", "expression": "38.1 mm" } },
+    { "command": "parameters.add", "params": { "name": "DoorSets", "expression": "1", "unit": "" } },
+    { "command": "parameters.add", "params": { "name": "CupDia", "expression": "35 mm" } },
+    { "command": "parameters.add", "params": { "name": "CupDepth", "expression": "13 mm" } },
+    { "command": "parameters.add", "params": { "name": "CupSetBack", "expression": "6.35 mm" } },
+    { "command": "parameters.add", "params": { "name": "ScrewSpacing", "expression": "45 mm" } },
+    { "command": "parameters.add", "params": { "name": "ScrewDia", "expression": "8 mm" } },
+    { "command": "parameters.add", "params": { "name": "ScrewDepth", "expression": "13 mm" } },
+    { "command": "parameters.add", "params": { "name": "ScrewSetBack", "expression": "17.5 mm" } },
+
+    { "command": "solid.box", "params": {
+        "name": "DoorPanel", "body_name": "Door",
+        "length": "FrameW + 2*OvSide", "width": "FrameH + OvTop + OvBot", "height": "DoorT",
+        "corner": [0, 0, 0] } },
+
+    { "command": "solid.cylinder", "params": {
+        "name": "HingeCup", "diameter": "CupDia", "height": "CupDepth + 2",
+        "base": ["CupSetBack + CupDia/2", "CornerInset", "DoorT - CupDepth"],
+        "operation": "cut" } },
+
+    { "command": "solid.cylinder", "params": {
+        "name": "ScrewHoleA", "diameter": "ScrewDia", "height": "ScrewDepth + 2",
+        "base": ["CupSetBack + CupDia/2 + ScrewSetBack", "CornerInset - ScrewSpacing/2", "DoorT - ScrewDepth"],
+        "operation": "cut" } },
+
+    { "command": "solid.cylinder", "params": {
+        "name": "ScrewHoleB", "diameter": "ScrewDia", "height": "ScrewDepth + 2",
+        "base": ["CupSetBack + CupDia/2 + ScrewSetBack", "CornerInset + ScrewSpacing/2", "DoorT - ScrewDepth"],
+        "operation": "cut" } },
+
+    { "command": "solid.pattern.rectangular", "params": {
+        "name": "HingePattern",
+        "features": ["HingeCup", "ScrewHoleA", "ScrewHoleB"],
+        "dir1": [0, 1, 0], "count1": "N",
+        "spacing1": "(FrameH + OvTop + OvBot - 2*CornerInset)/(N - 1)" } },
+
+    { "command": "solid.pattern.rectangular", "params": {
+        "name": "DoorLayout",
+        "bodies": ["Door"], "dir1": [1, 0, 0], "count1": "DoorSets",
+        "spacing1": "FrameW + 2*OvSide + Gap" } }
+  ]
+}

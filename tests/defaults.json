@@ -1,0 +1,19 @@
+{
+  "entry": "euro-hinge",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "doors": 1,
+        "hinges": 2,
+        "toolpaths": ["Hinge Hole Pocket", "Milled Screw Holes", "Door Profile"]
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 6676027.2634
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+CAMCarve Euro Hinge for SolidCraft is an ALTERED VERSION of the Easy Euro Hinge Maker
+gadget (version 4.6) for Vectric Aspire and VCarve Pro, written by JimAndI Gadgets of
+Houston, Texas. It is not the original software: it was rewritten in Rust as a SolidCraft
+plugin that builds the door as a 3D part with its hinge-cup pockets and screw holes cut,
+and can make their toolpaths with the design's own routing commands. The original gadget's
+notice follows, unaltered.
+
+==============================================================================
+ Gadgets are an entirely optional add-in to Vectric's core software products.
+ They are provided 'as-is', without any express or implied warranty, and you make use of them entirely at your own risk.
+ In no event will the author(s) or Vectric Ltd. be held liable for any damages arising from their use.
+
+ Permission is granted to anyone to use this software for any purpose,
+ including commercial applications, and to alter it and redistribute it freely,
+ subject to the following restrictions:
+
+ 1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software.
+    If you use this software in a product, an acknowledgement in the product documentation would be appreciated but is not required.
+ 2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
+ 3. This notice may not be removed or altered from any source distribution.
+
+==============================================================================
+Easy Euro Hinge Maker is written by JimAndI Gadgets of Houston Texas 2019

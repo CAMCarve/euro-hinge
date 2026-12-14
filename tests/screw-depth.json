@@ -1,0 +1,9 @@
+{
+  "entry": "euro-hinge",
+  "params": { "screw_depth": "10" },
+  "expect": {
+    "model": {
+      "total": { "volume_mm3": 6676630.4492 }
+    }
+  }
+}

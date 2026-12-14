@@ -1,0 +1,17 @@
+{
+  "entry": "euro-hinge",
+  "params": { "create_toolpaths": false },
+  "expect": {
+    "reply": {
+      "result": {
+        "doors": 1,
+        "hinges": 2,
+        "toolpaths": []
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": { "volume_mm3": 6676027.2634 }
+    }
+  }
+}
