@@ -1,0 +1,19 @@
+{
+  "entry": "euro-hinge",
+  "params": {
+    "screw_mode": "Drilling",
+    "screw_depth": "15"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "toolpaths": ["Hinge Hole Pocket", "Drilled Screw Holes", "Door Profile"]
+      }
+    },
+    "model": {
+      "total": {
+        "volume_mm3": 6675625.1395
+      }
+    }
+  }
+}
