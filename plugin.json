@@ -1,7 +1,7 @@
 {
   "id": "euro-hinge",
   "name": "CAMCarve Euro Hinge",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "min_host_version": "0.63.0",
   "description": "Parametric cabinet doors with Euro hinge cup pockets and screw holes: set the opening, the hinge spec and the layout, and the doors are built with the pockets cut and the circles drawn as routing toolpaths.",
   "capabilities": [
@@ -296,7 +296,9 @@
         "slots": [
           {
             "kind": "ribbon",
-            "name": "Euro Hinge"
+            "name": "Routing",
+            "label": "Euro Hinge",
+            "model_group": false
           },
           {
             "kind": "menu",
