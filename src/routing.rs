@@ -5,6 +5,7 @@
 //! the run draws: drawn, timed, and editable or redrawable from the Routing tab like one made
 //! from its own form. Nothing here calls SolidCraft, so it is unit-tested natively.
 
+use crate::own_bits::OwnBit;
 use serde_json::{Value, json};
 
 pub const CUPS_SKETCH: &str = "EH_HingeCups";
@@ -113,28 +114,9 @@ pub fn tools(spec: &crate::generator::Spec) -> Vec<(&'static str, &'static str, 
     out
 }
 
-/// The tool `list` (a `routing.list` reply) holds under `name`, if the design has one.
-fn held<'a>(list: &'a Value, name: &str) -> Option<&'a Value> {
-    list["tools"].as_array()?.iter().find(|t| t["name"].as_str() == Some(name))
-}
-
-/// The tools the run cuts with that the design does not have yet: added as they stand.
-pub fn missing_tools(list: &Value, spec: &crate::generator::Spec) -> Vec<(&'static str, &'static str, f64)> {
-    tools(spec).into_iter().filter(|(name, _, _)| held(list, name).is_none()).collect()
-}
-
-/// The tools the design has but the form's sizes disagree with: edited to them, kind and
-/// diameter — these four are the run's bits — while the cutting data beside them is left as
-/// the Routing tab set it.
-pub fn tool_edits(list: &Value, spec: &crate::generator::Spec) -> Vec<Value> {
-    tools(spec)
-        .into_iter()
-        .filter_map(|(name, kind, diameter)| {
-            let t = held(list, name)?;
-            let off = t["diameter"].as_f64() != Some(diameter) || t["kind"].as_str() != Some(kind);
-            off.then(|| json!({ "tool": name, "kind": kind, "diameter": diameter }))
-        })
-        .collect()
+/// [`tools`] as the shared bit plan takes them.
+pub fn own_bits(spec: &crate::generator::Spec) -> Vec<OwnBit> {
+    tools(spec).into_iter().map(|(name, kind, diameter)| OwnBit { name: name.into(), kind: kind.into(), diameter, angle_deg: None }).collect()
 }
 
 /// The material the job's toolpaths are cut in, as a `routing.job_setup` call: the doors'
@@ -236,27 +218,6 @@ mod tests {
         assert_eq!((t[2].0, t[2].1), (PROFILE_TOOL, "end_mill"));
         let d = tools(&spec(ScrewMode::Drilling));
         assert_eq!((d[1].0, d[1].1, d[1].2), (DRILL_TOOL, "drill", 1.5875), "the drill is a drill");
-    }
-
-    #[test]
-    fn the_designs_tools_are_added_or_edited_to_the_forms() {
-        let s = spec(ScrewMode::Pocketing);
-        // Nothing in the design: every tool is added.
-        let empty = json!({"tools": []});
-        assert_eq!(missing_tools(&empty, &s).len(), 3);
-        assert!(tool_edits(&empty, &s).is_empty());
-        // The design holds the cup bit at the form's size and the profile bit at the user's.
-        let held = json!({"tools": [
-            {"name": CUP_TOOL, "kind": "end_mill", "diameter": 6.35},
-            {"name": PROFILE_TOOL, "kind": "end_mill", "diameter": 9.525}
-        ]});
-        let missing = missing_tools(&held, &s);
-        assert_eq!(missing.len(), 1, "only the screw bit is missing");
-        assert_eq!(missing[0].0, SCREW_TOOL);
-        let edits = tool_edits(&held, &s);
-        assert_eq!(edits.len(), 1, "only the profile bit is off");
-        assert_eq!(edits[0]["tool"], PROFILE_TOOL);
-        assert!((edits[0]["diameter"].as_f64().unwrap() - 6.35).abs() < 1e-9);
     }
 
     #[test]
