@@ -1,3 +1,13 @@
+CAMCarve Euro Hinge
+Copyright 2026 CAMCarve
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+wit/plugin.wit is SolidCraft's plugin interface (https://github.com/tangency-labs/solidcraft,
+crates/craft-plugin/wit/plugin.wit), copyright the SolidCraft maintainers, used under the Apache
+License 2.0 (SolidCraft is MIT OR Apache-2.0). SolidCraft's name is used only to say what the plugin
+works with; the plugin is not part of SolidCraft and is not endorsed by Tangency Labs.
+
 CAMCarve Euro Hinge for SolidCraft is an ALTERED VERSION of the Easy Euro Hinge Maker
 gadget (version 4.6) for Vectric Aspire and VCarve Pro, written by JimAndI Gadgets of
 Houston, Texas. It is not the original software: it was rewritten in Rust as a SolidCraft

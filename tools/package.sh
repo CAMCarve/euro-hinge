@@ -37,6 +37,6 @@ test -f "dist/euro-hinge/$module" || { echo "plugin.json names $module, which wa
 rm -rf dist/euro-hinge/tests && cp -r tests dist/euro-hinge/tests
 # The icons: drawn by tools/make_icons.py, named in the manifest.
 cp -r icons dist/euro-hinge/icons
-cp NOTICE dist/euro-hinge/NOTICE
-(cd dist/euro-hinge && zip -qXr "../euro-hinge.zip" plugin.json "$module" NOTICE icons tests)
+cp LICENSE NOTICE dist/euro-hinge/
+(cd dist/euro-hinge && zip -qXr "../euro-hinge.zip" plugin.json "$module" LICENSE NOTICE icons tests)
 ls -l dist/*.zip

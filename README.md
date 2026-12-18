@@ -192,3 +192,8 @@ solidcraft-cli run --in headless/EuroHinge.sc \
   pair), the routing asks for each mode, the tools the design is missing or
   mis-sized, the material that covers every door, and which earlier
   toolpaths a re-run removes (only this plugin's).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). `wit/plugin.wit` is SolidCraft's
+plugin interface, copyright the SolidCraft maintainers, used under the same licence. It also holds the notice of the gadget this is an altered version of, unaltered.

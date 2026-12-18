@@ -3,7 +3,7 @@ name = "eurohinge-plugin"
 version = "0.8.0"
 edition = "2024"
 description = "CAMCarve Euro Hinge: parametric cabinet doors with Euro hinge cup and screw-hole pockets for SolidCraft"
-license = "MIT"
+license = "Apache-2.0"
 publish = false
 
 [lib]
