@@ -579,6 +579,22 @@ pub fn door_outlines(spec: &Spec) -> Vec<[String; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The form sends every field's default as if typed: in inches, a default with no unit would
+    /// be read as inches.
+    #[test]
+    fn the_forms_defaults_are_the_same_door_in_either_unit() {
+        let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).unwrap();
+        let fields = manifest["runtime"]["entries"][0]["input_schema"]["properties"].as_object().unwrap();
+        for units in ["mm", "in"] {
+            let mut form: serde_json::Map<String, Value> =
+                fields.iter().filter_map(|(k, f)| f.get("default").map(|d| (k.clone(), d.clone()))).collect();
+            form.insert("units".into(), json!(units));
+            let sent = Spec::from_form(&Value::Object(form)).unwrap();
+            let none = Spec::from_form(&json!({})).unwrap();
+            assert_eq!(format!("{sent:?}"), format!("{none:?}"), "{units}");
+        }
+    }
     use std::collections::HashMap;
 
     // ------------------------------------------------- a tiny expression evaluator ----

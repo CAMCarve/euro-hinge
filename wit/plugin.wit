@@ -55,9 +55,19 @@ interface entry {
     execute: func(entry: string, params: json) -> result<json, plugin-error>;
 }
 
-// CAMCarve Euro Hinge's world: it runs the app's commands on the open design and exports one
-// entry. No files, storage, forms, folders or UI.
+// Optional, additive capability dialog@0.1 (copied unchanged, as above).
+interface dialog-provider {
+    use types.{json, plugin-error};
+    // Values and reply are JSON objects. The host validates the entire reply before applying it.
+    // A dialog_hook entry receives values and returns per-field visible/enabled/choices/default/value/hint patches.
+    // A file-aware importer receives {values, file} and returns {fields: {declared-field: {title?, description?, default?, enum?/oneOf?}}}.
+    update-fields: func(entry: string, values: json) -> result<json, plugin-error>;
+}
+
+// CAMCarve Euro Hinge's world: it runs the app's commands on the open design, exports one entry,
+// and a dialog hook that fills the Material field from Routing's material database. No files, storage, forms, folders or UI.
 world eurohinge {
     import commands;
     export entry;
+    export dialog-provider;
 }

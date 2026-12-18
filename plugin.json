@@ -1,12 +1,20 @@
 {
   "id": "euro-hinge",
   "name": "CAMCarve Euro Hinge",
-  "version": "0.6.1",
-  "min_host_version": "0.63.0",
+  "version": "0.7.0",
+  "min_host_version": "0.65.0",
   "description": "Parametric cabinet doors with Euro hinge cup pockets and screw holes: set the opening, the hinge spec and the layout, and the doors are built with the pockets cut and the circles drawn as routing toolpaths.",
   "capabilities": [
-    "commands@0.2"
+    "commands@0.2",
+    "dialog@0.1"
   ],
+  "$defs": {
+    "material": {
+      "type": "string",
+      "default": "job",
+      "x-solidcraft-choices": "hook"
+    }
+  },
   "runtime": {
     "module": "eurohinge.wasm",
     "commands": [
@@ -16,12 +24,13 @@
       "parameters.list",
       "routing.job_setup",
       "routing.list",
+      "routing.material.list",
       "routing.tool.add",
       "routing.tool.edit",
       "routing.toolpath.delete",
       "routing.toolpath.drill",
-      "routing.toolpath.profile",
       "routing.toolpath.pocket",
+      "routing.toolpath.profile",
       "routing.toolpath.regenerate",
       "sketch.circle.center",
       "sketch.create",
@@ -42,6 +51,7 @@
         "name": "euro-hinge",
         "kind": "command",
         "effect": "edit",
+        "dialog_hook": true,
         "input_schema": {
           "type": "object",
           "description": "The opening, the hinge hardware and the door layout. Every size takes the form's units, a fraction (3/4, 1 1/2) or its own unit (19 mm, 3/4 in). Running it again replaces the doors it built last time. With Create toolpaths on, the circles are also written into the design as routing toolpaths, as the gadget's milling options do.",
@@ -74,37 +84,37 @@
             },
             "frame_w": {
               "type": "string",
-              "default": "450",
+              "default": "450 mm",
               "title": "Frame width",
               "description": "The cabinet opening's width: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)"
             },
             "frame_h": {
               "type": "string",
-              "default": "700",
+              "default": "700 mm",
               "title": "Frame height",
               "description": "The cabinet opening's height: a number in the form's units, a fraction or with its unit"
             },
             "ov_side": {
               "type": "string",
-              "default": "16",
+              "default": "16 mm",
               "title": "Overlap, sides",
               "description": "How much the door covers the frame on each side (0: an inset door). The hinge cup's set back is measured past this, as the gadget does"
             },
             "ov_top": {
               "type": "string",
-              "default": "16",
+              "default": "16 mm",
               "title": "Overlap, top",
               "description": "How much the door covers the frame at the top"
             },
             "ov_bot": {
               "type": "string",
-              "default": "16",
+              "default": "16 mm",
               "title": "Overlap, bottom",
               "description": "How much the door covers the frame at the bottom"
             },
             "door_t": {
               "type": "string",
-              "default": "19",
+              "default": "19 mm",
               "title": "Door thickness",
               "description": "The door panel's thickness: the pockets are cut into its top face"
             },
@@ -135,13 +145,13 @@
             },
             "part_gap": {
               "type": "string",
-              "default": "38.1",
+              "default": "38.1 mm",
               "title": "Part gap",
               "description": "The space between doors laid out side by side"
             },
             "door_kerf": {
               "type": "string",
-              "default": "3.175",
+              "default": "3.175 mm",
               "title": "Door kerf",
               "description": "The saw's cut, split between the two doors of a pair (used when Doors per opening is 2)"
             },
@@ -182,32 +192,32 @@
             },
             "corner_inset": {
               "type": "string",
-              "default": "88.9",
+              "default": "88.9 mm",
               "title": "Corner distance",
               "description": "From the door's corner to the first hinge centre (3.5 in by default), and the same from the far corner to the last"
             },
             "edge_min": {
               "type": "string",
-              "default": "11",
+              "default": "11 mm",
               "title": "Edge minimum",
               "description": "The hinge spec's minimum distance from an edge: checked against the opening and the corner distance, not cut"
             },
             "cup_dia": {
               "type": "string",
-              "default": "35",
+              "default": "35 mm",
               "title": "Cup diameter",
               "description": "The Euro hinge cup's diameter",
               "x-solidcraft-section": "Hinge Cup"
             },
             "cup_depth": {
               "type": "string",
-              "default": "13",
+              "default": "13 mm",
               "title": "Cup depth",
               "description": "The cup pocket's depth into the door"
             },
             "cup_set_back": {
               "type": "string",
-              "default": "6.35",
+              "default": "6.35 mm",
               "title": "Cup set back",
               "description": "From the door's hinge edge to the cup's edge, past the door's overlap on that edge (the gadget's A)"
             },
@@ -232,25 +242,25 @@
             },
             "screw_center": {
               "type": "string",
-              "default": "45",
+              "default": "45 mm",
               "title": "Screw centres",
               "description": "The distance between the two screw holes, across the hinge line"
             },
             "screw_dia": {
               "type": "string",
-              "default": "8",
+              "default": "8 mm",
               "title": "Screw hole diameter",
               "description": "The screw holes' diameter"
             },
             "screw_depth": {
               "type": "string",
-              "default": "13",
+              "default": "13 mm",
               "title": "Screw hole depth",
               "description": "The screw holes' depth, milled or drilled (the gadget mills them to the cup's depth whatever this says; this port uses it in both modes)"
             },
             "screw_set_back": {
               "type": "string",
-              "default": "17.5",
+              "default": "17.5 mm",
               "title": "Screw hole set back",
               "description": "From the cup's centre, into the door, to the screw holes' midpoint"
             },
@@ -261,27 +271,36 @@
               "description": "Draw the cup and screw circles and the door outlines as sketches and write the toolpaths over them with the design's own routing commands — \"Hinge Hole Pocket\", the screw holes (milled or drilled by the choice above), then \"Door Profile\" cutting each door out: drawn, timed, and editable from the Routing tab like one made from its own form. The bits become the design's tools, under the names the run owns; the job's material is set to the doors' bounding box",
               "x-solidcraft-section": "Toolpaths"
             },
+            "material": {
+              "$ref": "#/$defs/material",
+              "title": "Material",
+              "description": "The material the job is cut from, out of Routing's material database. Starts on the job's; picking another changes the job's, for every toolpath in the design, and the reply names the others it affects. The line under the field says which bits have no cutting data for it: G-code export refuses their toolpaths until the Tool Database has some",
+              "x-solidcraft-visible-when": {
+                "field": "create_toolpaths",
+                "eq": true
+              }
+            },
             "cup_bit_dia": {
               "type": "string",
-              "default": "6.35",
+              "default": "6.35 mm",
               "title": "Cup pocket bit diameter",
               "description": "The cup pocket toolpath's bit: the design tool EH_CupBit, added or edited to this size on every run — its feeds, speeds and pass depth are the tool's, edited in the Routing tab"
             },
             "screw_bit_dia": {
               "type": "string",
-              "default": "3.175",
+              "default": "3.175 mm",
               "title": "Screw pocketing bit diameter",
               "description": "The screw holes' pocket toolpath bit: the design tool EH_ScrewBit, added or edited to this size on every run — its cutting data is the tool's, edited in the Routing tab"
             },
             "drill_bit_dia": {
               "type": "string",
-              "default": "1.5875",
+              "default": "1.5875 mm",
               "title": "Screw drill diameter",
               "description": "The screw holes' drilling toolpath drill: the design tool EH_DrillBit, added or edited to this size on every run — its cutting data is the tool's, edited in the Routing tab"
             },
             "profile_bit_dia": {
               "type": "string",
-              "default": "6.35",
+              "default": "6.35 mm",
               "title": "Profile bit diameter",
               "description": "The Door Profile toolpath's bit (¼ in), cutting each door out through its thickness: the design tool EH_ProfileBit, added or edited to this size on every run — its cutting data is the tool's, edited in the Routing tab"
             },

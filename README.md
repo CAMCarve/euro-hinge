@@ -28,6 +28,7 @@ Review the permissions: the document commands it uses (`solid.box`,
 `timeline.delete`, `document.inspect`, `sketch.create`, `sketch.circle.center`,
 `sketch.rectangle.two_point`, `sketch.finish`), and the routing commands it
 uses to make the toolpaths (`routing.job_setup`, `routing.list`,
+`routing.material.list`,
 `routing.tool.add/edit`, `routing.toolpath.profile/pocket/drill/delete/regenerate`).
 No folders, no network, no plugin group.
 
@@ -37,7 +38,8 @@ It appears under **Euro Hinge** in the ribbon and in the plugin menu.
 
 Click **Euro Hinge**, fill in the form and run. Every size takes the
 form's units (mm or in), a fraction (`3/4`, `1 1/2`) or its own unit
-(`19 mm`, `3/4 in`); a written unit always wins. The form's sections:
+(`19 mm`, `3/4 in`); a written unit always wins. The defaults are written in mm, so
+they stay the same door when the units change. The form's sections:
 
 | Section | Fields |
 |---|---|
@@ -46,7 +48,7 @@ form's units (mm or in), a fraction (`3/4`, `1 1/2`) or its own unit
 | Hinges | Placement (Left/Right/Top/Bottom), Hinge count, Corner distance, Edge minimum |
 | Hinge Cup | Cup diameter, depth, set back |
 | Screw Holes | Pocketing/Drilling, centres, diameter, depth, set back |
-| Toolpaths | Create toolpaths (on by default), cup pocket bit Ø, screw pocketing bit Ø, screw drill Ø, profile bit Ø, tabs per door |
+| Toolpaths | Create toolpaths (on by default), the job's material, cup pocket bit Ø, screw pocketing bit Ø, screw drill Ø, profile bit Ø, tabs per door |
 
 What it builds, per door:
 
@@ -94,6 +96,11 @@ commands:
   not have them, edited to the form's diameters when it does. The cutting data
   beside them (feeds, speeds, pass depth, stepover) is the tool's, edited in
   the Routing tab; a re-run leaves it alone.
+- The **Material** field lists Routing's material database and starts on the job's
+  material. Picking another one changes the job's material, for every toolpath in the design: the
+  reply names the others it affects. Bits with no cutting data for the material are named in the
+  form and in the reply, and G-code export refuses their toolpaths until the Tool Database has
+  some. Another material's numbers are never used in their place.
 - The plugin then writes the toolpaths over the whole sketches as their
   sources, in cutting order: **Hinge Hole Pocket** (pocket over the cups, to
   the cup depth, offset clearing, no ramp — the gadget's settings); **Milled
@@ -128,7 +135,7 @@ from there.
 ### Building and testing it
 
 ```sh
-cargo test                                  # 30 native tests: form parsing, plan geometry, volumes, sketch circles, routing asks
+cargo test                                  # the native tests: materials, form parsing, plan geometry, volumes, sketch circles, routing asks
 ./tools/package.sh                          # wasm component + manifest + tests -> dist/euro-hinge.zip
 solidcraft-cli plugin test dist/euro-hinge.zip --require-cases
 ```
@@ -136,7 +143,7 @@ solidcraft-cli plugin test dist/euro-hinge.zip --require-cases
 The package carries `tests/*.json`; `plugin test` installs it in a scratch
 folder and runs each case on the real host with the app's limits. The cases
 check the doors' volumes and the toolpaths' names, and that toolpaths off
-makes none. **The host must have the routing commands** — SolidCraft 0.63.0
+makes none. **The host must have the routing commands** — SolidCraft 0.65.0
 or newer; no such release is published yet, so run it against a routing
 build's `solidcraft-cli`.
 

@@ -1,0 +1,21 @@
+{
+  "entry": "euro-hinge",
+  "description": "Aluminium picked on a design whose job is in MDF and that holds another toolpath (Profile): the job's material changes, the reply says Profile is cut in it too, and that the run's own bits have no cutting data for aluminium",
+  "design": "design-held-job.sc",
+  "params": {
+    "material": "Aluminium"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "material": "Aluminium",
+        "warnings": [
+          "EH_CupBit has no cutting data for Aluminium: G-code export refuses its toolpaths until the Tool Database (Routing tab) has some",
+          "EH_ScrewBit has no cutting data for Aluminium: G-code export refuses its toolpaths until the Tool Database (Routing tab) has some",
+          "EH_ProfileBit has no cutting data for Aluminium: G-code export refuses its toolpaths until the Tool Database (Routing tab) has some",
+          "the job's material is now Aluminium (it was MDF), and the design's other toolpaths are cut in it too: check Profile before exporting"
+        ]
+      }
+    }
+  }
+}
