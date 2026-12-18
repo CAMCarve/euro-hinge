@@ -1,6 +1,6 @@
 [package]
 name = "eurohinge-plugin"
-version = "0.8.0"
+version = "0.8.1"
 edition = "2024"
 description = "CAMCarve Euro Hinge: parametric cabinet doors with Euro hinge cup and screw-hole pockets for SolidCraft"
 license = "Apache-2.0"
@@ -14,7 +14,7 @@ serde_json = "1"
 wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "async"] }
 
 [profile.release]
-opt-level = "z"
+opt-level = 2 # for speed: the form's hook has a fixed, small fuel allowance
 lto = true
 codegen-units = 1
 strip = true
