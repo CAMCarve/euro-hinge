@@ -16,7 +16,10 @@ use std::cell::Cell;
 
 mod form;
 mod generator;
+mod materials;
 mod routing;
+
+use materials::Material;
 
 struct Plugin;
 
@@ -91,15 +94,16 @@ fn remove_stale(list: &Value) -> Result<(), PluginError> {
 /// ends the whole run (and undoes it), so what could fail is checked first: without the
 /// command budget, the toolpaths are skipped with a warning and the doors stand. Returns the
 /// toolpath names made.
-fn toolpath_phase(list: &Value, spec: &generator::Spec, warnings: &mut Vec<String>) -> Result<Vec<String>, PluginError> {
+fn toolpath_phase(list: &Value, changed: Option<&Material>, spec: &generator::Spec, warnings: &mut Vec<String>) -> Result<Vec<String>, PluginError> {
     let asks = routing::asks(spec);
     let (cups, screws) = generator::sketch_circles(spec);
     let outlines = generator::door_outlines(spec);
     let missing = routing::missing_tools(list, spec);
     let edits = routing::tool_edits(list, spec);
     // What the phase costs: the job setup, the tools, the three sketches (create + finish
-    // each, and their circles and door outlines), the toolpaths, and the regenerate.
-    let needed = cups.len() + screws.len() + outlines.len() + 6 + 1 + missing.len() + edits.len() + asks.len() + 1;
+    // each, and their circles and door outlines), the toolpaths, the regenerate, and the
+    // closing read of their cutting data.
+    let needed = cups.len() + screws.len() + outlines.len() + 6 + 1 + missing.len() + edits.len() + asks.len() + 2;
     if CALLS.get() + needed > CALL_BUDGET {
         warnings.push(format!(
             "the toolpaths need {needed} more host commands than this run's budget has left: they were skipped (the doors and their pockets are complete); build fewer doors at a time"
@@ -108,7 +112,12 @@ fn toolpath_phase(list: &Value, spec: &generator::Spec, warnings: &mut Vec<Strin
     }
     // The job's material: the doors' bounding box, one door's thickness. The job's type and
     // units are not given — the design keeps what it holds.
-    run("routing.job_setup", &routing::job_setup(spec))?;
+    // The form's material, when it isn't the job's, goes with it, before the toolpaths read it.
+    let mut job = routing::job_setup(spec);
+    if let Some(to) = changed {
+        job["material_name"] = json!(to.name);
+    }
+    run("routing.job_setup", &job)?;
     // The bits: the form owns their sizes; what the Routing tab set beside them stays.
     for (name, kind, diameter) in missing {
         run("routing.tool.add", &json!({ "name": name, "kind": kind, "diameter": diameter }))?;
@@ -158,6 +167,8 @@ fn toolpath_phase(list: &Value, spec: &generator::Spec, warnings: &mut Vec<Strin
             }
         }
     }
+    let ours = |n: &str| asks.iter().any(|a| a.name == n);
+    warnings.extend(materials::cutting_warnings(&run("routing.list", &json!({}))?, ours));
     Ok(asks.iter().map(|a| a.name.to_string()).collect())
 }
 
@@ -169,6 +180,15 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     // The design's routing job, read once: the toolpaths this plugin made last run are
     // removed here, and its tools are what the toolpath phase adds to or edits.
     let list = if spec.toolpaths { Some(run("routing.list", &json!({}))?) } else { None };
+    // The job's material, and the form's when it picks another: only toolpaths are cut in it.
+    let (job, changed) = if let Some(list) = &list {
+        let database = run("routing.material.list", &json!({}))?;
+        let job = Material::of_job(list, &database);
+        let changed = materials::picked(p, &job, &database);
+        (job, changed)
+    } else {
+        (Material::default(), None)
+    };
     if let Some(list) = &list {
         remove_stale(list)?;
     }
@@ -184,10 +204,17 @@ fn build(p: &Value) -> Result<Value, PluginError> {
         run(cmd, params)?;
     }
     let toolpaths = match &list {
-        Some(list) => toolpath_phase(list, &spec, &mut plan.warnings)?,
+        Some(list) => toolpath_phase(list, changed.as_ref(), &spec, &mut plan.warnings)?,
         None => vec![],
     };
+    // Said only when the job was changed: a run short of commands skips its toolpaths.
+    let changed = changed.filter(|_| !toolpaths.is_empty());
+    if let (Some(to), Some(list)) = (&changed, &list) {
+        plan.warnings.extend(materials::change_warning(&job, to, list, |n| routing::OURS.contains(&n)));
+    }
+    let material = changed.as_ref().unwrap_or(&job);
     Ok(json!({
+        "material": material.is_named().then_some(&material.name),
         "doors": plan.doors,
         "hinges": plan.hinges,
         "placement": spec.placement.name(),
@@ -208,6 +235,31 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             "euro-hinge" => build(&p).map(|v| v.to_string()),
             other => Err(PluginError::Unsupported(format!("unknown entry {other}"))),
         }
+    }
+}
+
+impl exports::craft::plugin::dialog_provider::Guest for Plugin {
+    /// The Material field: the database's materials, starting on the job's, and which of the run's
+    /// bits have no cutting data for the one picked. It only reads the design.
+    fn update_fields(entry: String, values: String) -> Result<String, PluginError> {
+        if entry != "euro-hinge" {
+            return Ok("{}".into());
+        }
+        let values: Value = serde_json::from_str(&values).unwrap_or_else(|_| json!({}));
+        let mut out = serde_json::Map::new();
+        let read = |cmd: &str| run(cmd, &json!({})).unwrap_or_default();
+        if let Ok(list) = run("routing.list", &json!({})) {
+            let database = read("routing.material.list");
+            let job = Material::of_job(&list, &database);
+            let material = materials::picked(&values, &job, &database).unwrap_or_else(|| job.clone());
+            let machine = list["machine_name"].as_str().map(str::trim).unwrap_or_default();
+            // The bits a run of the form as it stands would cut with; none while a field can't be read.
+            let bits = generator::Spec::from_form(&values).map(|s| routing::tools(&s)).unwrap_or_default();
+            let bits = bits.into_iter().map(|(name, _, _)| name.to_string());
+            let lacking = materials::lacking(bits, &list, &material, machine);
+            out.insert("material".into(), materials::field(&job, &material, &lacking, &database));
+        }
+        Ok(Value::Object(out).to_string())
     }
 }
 

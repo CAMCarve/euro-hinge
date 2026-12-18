@@ -1,0 +1,13 @@
+{
+  "entry": "euro-hinge",
+  "description": "The Material field left alone: the toolpaths are cut in the job's own material",
+  "design": "design-held-job.sc",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "material": "MDF"
+      }
+    }
+  }
+}
