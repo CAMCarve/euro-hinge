@@ -17,11 +17,18 @@ use std::cell::Cell;
 mod form;
 mod generator;
 mod materials;
+mod own_bits;
 mod routing;
 
 use materials::Material;
+use own_bits::BitPlan;
 
 struct Plugin;
+
+/// The job's machine, as `routing.list` gives it; empty when it names none.
+fn machine_of(list: &Value) -> &str {
+    list["machine_name"].as_str().map(str::trim).unwrap_or_default()
+}
 
 fn bad(field: &str, reason: impl Into<String>) -> PluginError {
     PluginError::InvalidInput(FieldFailure { field: field.into(), reason: reason.into() })
@@ -94,16 +101,19 @@ fn remove_stale(list: &Value) -> Result<(), PluginError> {
 /// ends the whole run (and undoes it), so what could fail is checked first: without the
 /// command budget, the toolpaths are skipped with a warning and the doors stand. Returns the
 /// toolpath names made.
-fn toolpath_phase(list: &Value, changed: Option<&Material>, spec: &generator::Spec, warnings: &mut Vec<String>) -> Result<Vec<String>, PluginError> {
+fn toolpath_phase(
+    tools: &BitPlan,
+    changed: Option<&Material>,
+    spec: &generator::Spec,
+    warnings: &mut Vec<String>,
+) -> Result<Vec<String>, PluginError> {
     let asks = routing::asks(spec);
     let (cups, screws) = generator::sketch_circles(spec);
     let outlines = generator::door_outlines(spec);
-    let missing = routing::missing_tools(list, spec);
-    let edits = routing::tool_edits(list, spec);
     // What the phase costs: the job setup, the tools, the three sketches (create + finish
     // each, and their circles and door outlines), the toolpaths, the regenerate, and the
     // closing read of their cutting data.
-    let needed = cups.len() + screws.len() + outlines.len() + 6 + 1 + missing.len() + edits.len() + asks.len() + 2;
+    let needed = cups.len() + screws.len() + outlines.len() + 6 + 1 + tools.calls.len() + asks.len() + 2;
     if CALLS.get() + needed > CALL_BUDGET {
         warnings.push(format!(
             "the toolpaths need {needed} more host commands than this run's budget has left: they were skipped (the doors and their pockets are complete); build fewer doors at a time"
@@ -118,12 +128,9 @@ fn toolpath_phase(list: &Value, changed: Option<&Material>, spec: &generator::Sp
         job["material_name"] = json!(to.name);
     }
     run("routing.job_setup", &job)?;
-    // The bits: the form owns their sizes; what the Routing tab set beside them stays.
-    for (name, kind, diameter) in missing {
-        run("routing.tool.add", &json!({ "name": name, "kind": kind, "diameter": diameter }))?;
-    }
-    for edit in edits {
-        run("routing.tool.edit", &edit)?;
+    // The bits: the form owns their sizes; what the user set beside them stays.
+    for (cmd, params) in &tools.calls {
+        run(cmd, params)?;
     }
     // The circles and door outlines, and each sketch's id for the toolpaths' sources. All
     // are made before the toolpaths: a source is its sketch's id.
@@ -189,6 +196,14 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     } else {
         (Material::default(), None)
     };
+    let own = routing::own_bits(&spec);
+    let used: Vec<String> = own.iter().map(|b| b.name.clone()).collect();
+    let owned = if let Some(list) = &list {
+        let library = run("routing.library.list", &own_bits::starter_library())?;
+        own_bits::plan_bits(&own, list, &library, changed.as_ref().unwrap_or(&job), machine_of(list))
+    } else {
+        BitPlan::default()
+    };
     if let Some(list) = &list {
         remove_stale(list)?;
     }
@@ -204,9 +219,12 @@ fn build(p: &Value) -> Result<Value, PluginError> {
         run(cmd, params)?;
     }
     let toolpaths = match &list {
-        Some(list) => toolpath_phase(list, changed.as_ref(), &spec, &mut plan.warnings)?,
+        Some(_) => toolpath_phase(&owned, changed.as_ref(), &spec, &mut plan.warnings)?,
         None => vec![],
     };
+    if !toolpaths.is_empty() {
+        plan.warnings.extend(BitPlan::lines(&owned.warnings, &used));
+    }
     // Said only when the job was changed: a run short of commands skips its toolpaths.
     let changed = changed.filter(|_| !toolpaths.is_empty());
     if let (Some(to), Some(list)) = (&changed, &list) {
@@ -214,6 +232,7 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     }
     let material = changed.as_ref().unwrap_or(&job);
     Ok(json!({
+        "speeds_and_feeds": if toolpaths.is_empty() { vec![] } else { BitPlan::lines(&owned.copied, &used) },
         "material": material.is_named().then_some(&material.name),
         "doors": plan.doors,
         "hinges": plan.hinges,
@@ -252,11 +271,12 @@ impl exports::craft::plugin::dialog_provider::Guest for Plugin {
             let database = read("routing.material.list");
             let job = Material::of_job(&list, &database);
             let material = materials::picked(&values, &job, &database).unwrap_or_else(|| job.clone());
-            let machine = list["machine_name"].as_str().map(str::trim).unwrap_or_default();
+            let machine = machine_of(&list);
             // The bits a run of the form as it stands would cut with; none while a field can't be read.
-            let bits = generator::Spec::from_form(&values).map(|s| routing::tools(&s)).unwrap_or_default();
-            let bits = bits.into_iter().map(|(name, _, _)| name.to_string());
-            let lacking = materials::lacking(bits, &list, &material, machine);
+            let own = generator::Spec::from_form(&values).map(|s| routing::own_bits(&s)).unwrap_or_default();
+            let library = run("routing.library.list", &own_bits::starter_library()).unwrap_or_default();
+            let used: Vec<String> = own.iter().map(|b| b.name.clone()).collect();
+            let lacking = own_bits::plan_bits(&own, &list, &library, &material, machine).lacking_of(used, &own, &list, &material, machine);
             out.insert("material".into(), materials::field(&job, &material, &lacking, &database));
         }
         Ok(Value::Object(out).to_string())

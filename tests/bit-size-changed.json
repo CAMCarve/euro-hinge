@@ -1,0 +1,18 @@
+{
+  "entry": "euro-hinge",
+  "description": "A design whose EH_CupBit holds the 1/4 in starter tool's speeds and feeds, run again with a 1/8 in bit: it takes the 1/8 in tool's, and nothing is said of the bits that have theirs",
+  "design": "design-with-copied-bits.sc",
+  "params": {
+    "cup_bit_dia": "1/8 in"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "warnings": [],
+        "speeds_and_feeds": [
+          "EH_CupBit takes its speeds and feeds for MDF from the starter tool 1/8 in end mill"
+        ]
+      }
+    }
+  }
+}

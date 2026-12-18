@@ -28,8 +28,8 @@ Review the permissions: the document commands it uses (`solid.box`,
 `timeline.delete`, `document.inspect`, `sketch.create`, `sketch.circle.center`,
 `sketch.rectangle.two_point`, `sketch.finish`), and the routing commands it
 uses to make the toolpaths (`routing.job_setup`, `routing.list`,
-`routing.material.list`,
-`routing.tool.add/edit`, `routing.toolpath.profile/pocket/drill/delete/regenerate`).
+`routing.material.list`, `routing.library.list`,
+`routing.tool.add/edit/delete`, `routing.toolpath.profile/pocket/drill/delete/regenerate`).
 No folders, no network, no plugin group.
 
 It appears under **Euro Hinge** in the ribbon and in the plugin menu.
@@ -93,9 +93,11 @@ commands:
   (single-sided millimetres until it says otherwise).
 - The bits become the design's tools — `EH_CupBit`, `EH_ScrewBit` (pocketing)
   or `EH_DrillBit` (drilling), `EH_ProfileBit` — added when the design does
-  not have them, edited to the form's diameters when it does. The cutting data
-  beside them (feeds, speeds, pass depth, stepover) is the tool's, edited in
-  the Routing tab; a re-run leaves it alone.
+  not have them, edited to the form's diameters when it does. When such a bit has no cutting data for the job's
+  material, it takes the speeds and feeds of the starter tool (the Tool Database's *Starter tools*
+  library) of the same kind and size, and the V angle of a V-bit; the reply says which. Data you
+  set is never replaced. Change the bit's size on a later run and copied numbers give way to the new
+  size's, if a starter tool has them; numbers you set stay, and the reply says to check them.
 - The **Material** field lists Routing's material database and starts on the job's
   material. Picking another one changes the job's material, for every toolpath in the design: the
   reply names the others it affects. Bits with no cutting data for the material are named in the

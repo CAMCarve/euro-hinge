@@ -1,6 +1,6 @@
 {
   "entry": "euro-hinge",
-  "description": "Aluminium picked on a design whose job is in MDF and that holds another toolpath (Profile): the job's material changes, the reply says Profile is cut in it too, and that the run's own bits have no cutting data for aluminium",
+  "description": "Aluminium picked on a design whose job is in MDF and that holds another toolpath (Profile): the job's material changes, the reply says Profile is cut in it too, and which starter tools the run's own bits take their speeds and feeds from",
   "design": "design-held-job.sc",
   "params": {
     "material": "Aluminium"
@@ -10,10 +10,12 @@
       "result": {
         "material": "Aluminium",
         "warnings": [
-          "EH_CupBit has no cutting data for Aluminium: G-code export refuses its toolpaths until the Tool Database (Routing tab) has some",
-          "EH_ScrewBit has no cutting data for Aluminium: G-code export refuses its toolpaths until the Tool Database (Routing tab) has some",
-          "EH_ProfileBit has no cutting data for Aluminium: G-code export refuses its toolpaths until the Tool Database (Routing tab) has some",
           "the job's material is now Aluminium (it was MDF), and the design's other toolpaths are cut in it too: check Profile before exporting"
+        ],
+        "speeds_and_feeds": [
+          "EH_CupBit takes its speeds and feeds for Aluminium from the starter tool 1/4 in end mill",
+          "EH_ScrewBit takes its speeds and feeds for Aluminium from the starter tool 1/8 in end mill",
+          "EH_ProfileBit takes its speeds and feeds for Aluminium from the starter tool 1/4 in end mill"
         ]
       }
     }
