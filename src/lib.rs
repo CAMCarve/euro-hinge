@@ -81,8 +81,7 @@ fn cleanup() -> Result<(), PluginError> {
 /// a re-run makes them all again, and a create refuses a name the job already holds. A
 /// routing toolpath is a job definition, not a drawing — removing one touches no sketch —
 /// so this runs before `cleanup` takes the circles and outlines with it.
-/// A run with the toolpaths off removes them too: the doors they cut, and the drawings they cut
-/// them from, are replaced. Returns the names removed.
+/// Returns the names removed.
 fn remove_stale(list: &Value) -> Result<Vec<String>, PluginError> {
     let mut removed = Vec::new();
     let Some(toolpaths) = list["toolpaths"].as_array() else { return Ok(removed) };
@@ -178,6 +177,14 @@ fn toolpath_phase(tools: &BitPlan, job: Option<&Value>, spec: &generator::Spec, 
 fn build(p: &Value) -> Result<Value, PluginError> {
     let mut spec = generator::Spec::from_form(p)?;
     let mut warnings = spec.check()?;
+    // The design's routing, read once: what an earlier run left is refused or removed by it, and
+    // its tools are what the toolpath phase adds to or edits.
+    let routed = run("routing.list", &json!({}))?;
+    if !spec.toolpaths
+        && let Some(why) = routing::left_behind(&routed)
+    {
+        return Err(bad("create_toolpaths", why));
+    }
     // The design's job, which the doors run from the corner of.
     let held = if spec.toolpaths { run("routing.job_setup", &json!({}))? } else { Value::Null };
     spec.corner = routing::job_corner(&held);
@@ -189,9 +196,6 @@ fn build(p: &Value) -> Result<Value, PluginError> {
         warnings.extend(cut_said.iter().cloned());
     }
     let mut plan = generator::plan(&spec, warnings);
-    // The design's routing, read once: the toolpaths this plugin made last run are removed here,
-    // and its tools are what the toolpath phase adds to or edits.
-    let routed = run("routing.list", &json!({}))?;
     let list = spec.toolpaths.then_some(&routed);
     // The job's material, and the form's when it picks another: only toolpaths are cut in it.
     let (job, changed) = if let Some(list) = list {
@@ -216,9 +220,6 @@ fn build(p: &Value) -> Result<Value, PluginError> {
         job_call.get_or_insert_with(|| json!({}))["material_name"] = json!(to.name);
     }
     let removed = remove_stale(&routed)?;
-    if !spec.toolpaths && !removed.is_empty() {
-        plan.warnings.push(format!("the last run's toolpaths were removed with the doors they cut: {}", removed.join(", ")));
-    }
     cleanup()?;
     for d in &plan.parameters {
         let mut params = json!({ "name": d.name, "expression": d.expression });
@@ -237,6 +238,9 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     if toolpaths.is_empty() {
         // Skipped, short of commands: the job is as it was, and nothing is cut in it.
         plan.warnings.retain(|w| !cut_said.contains(w));
+        if !removed.is_empty() {
+            plan.warnings.push(format!("the last run's toolpaths were removed with the doors they cut: {}", removed.join(", ")));
+        }
     }
     if !toolpaths.is_empty() {
         plan.warnings.extend(BitPlan::lines(&owned.warnings, &used));

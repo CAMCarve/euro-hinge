@@ -123,8 +123,10 @@ commands:
   its own form — its tool, its sources, its tabs, all editable there.
 - A re-run removes the toolpaths it made last time and makes its own again (a
   create refuses a name the job already holds); ones it no longer makes (the
-  other screw mode's, or all of them with **Create toolpaths** off) are
-  removed. Other toolpaths are left alone.
+  other screw mode's) are removed. Other toolpaths are left alone.
+- With **Create toolpaths** off, a run stops and changes nothing while the
+  design still has toolpaths from the last run: they cut the doors it would
+  replace. Turn **Create toolpaths** on, or delete them first.
 - The toolpaths are computed in one wait at the end of the run. A toolpath
   that fails to compute (a pocket deeper than the material, say) is reported
   in the warnings and left stale, not fatal — the doors and their pockets
@@ -132,7 +134,8 @@ commands:
   it, so the plugin checks its budget first rather than failing halfway.
 
 If a layout's circles would run the run past the plugin's 250-call budget,
-the doors are still built and a warning says the toolpaths were skipped.
+the doors are still built and a warning says the toolpaths were skipped, and
+names any of the last run's that were removed.
 
 Designs built by the earlier Carvepath-based plugin keep their Carvepath
 toolpaths; the host's `routing.import_carvepath` migrates them into the job

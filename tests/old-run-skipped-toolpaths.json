@@ -1,0 +1,20 @@
+{
+  "entry": "euro-hinge",
+  "description": "A design an earlier version made, run again with more doors than a run has commands for: the toolpaths are skipped, and the reply names the last run's, removed with the doors they cut",
+  "design": "design-old-run.sc",
+  "params": {
+    "door_sets": "9",
+    "doors_per": "2"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "toolpaths": [],
+        "warnings": [
+          "the toolpaths need 138 more host commands than this run's budget has left: they were skipped (the doors and their pockets are complete); build fewer doors at a time",
+          "the last run's toolpaths were removed with the doors they cut: Hinge Hole Pocket, Milled Screw Holes, Door Profile"
+        ]
+      }
+    }
+  }
+}

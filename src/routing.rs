@@ -34,6 +34,18 @@ pub fn is_ours(toolpath: &Value) -> bool {
     }
 }
 
+/// Why a run with the toolpaths off can't go ahead: the design still holds toolpaths of an earlier
+/// run, which cut the doors this one would replace. `None` when it holds none.
+pub fn left_behind(list: &Value) -> Option<String> {
+    let names: Vec<&str> = list["toolpaths"].as_array()?.iter().filter(|t| is_ours(t)).filter_map(|t| t["name"].as_str()).collect();
+    (!names.is_empty()).then(|| {
+        format!(
+            "the design still has the last run's toolpaths ({}), which cut the doors this run would replace: turn Create toolpaths on to make them again, or delete them first. Nothing was changed",
+            names.join(", ")
+        )
+    })
+}
+
 /// The design tools the run's toolpaths cut with: the form's bit diameters, under names the
 /// run owns. The form owns the sizes; the Routing tab owns the cutting data beside them.
 pub const CUP_TOOL: &str = "EH_CupBit";
@@ -341,6 +353,17 @@ mod tests {
         assert!(is_ours(&named("Door Profile", PROFILE_TOOL)));
         assert!(!is_ours(&named("Door Profile", "MD_ProfileBit")) && !is_ours(&named("Door Profile", "1/4 in end mill")));
         assert!(is_ours(&named(DOOR_PROFILE, PROFILE_TOOL)) && !is_ours(&named("Cabinet Door Profile", "MD_ProfileBit")));
+    }
+
+    #[test]
+    fn only_this_plugins_own_toolpaths_stop_a_run_without_toolpaths() {
+        let named = |name: &str| json!({ "name": name, "kind": { "tool": { "library_name": "MD_ProfileBit" } } });
+        let list = json!({ "toolpaths": [named(CUP_PATH), named("Door Profile"), named("Nameplate"), named(DOOR_PROFILE)] });
+        let why = left_behind(&list).unwrap();
+        assert!(why.contains("(Hinge Hole Pocket, Hinge Door Profile)"), "{why}");
+        assert_eq!(left_behind(&json!({ "toolpaths": [named("Door Profile"), named("Nameplate")] })), None);
+        assert_eq!(left_behind(&json!({ "toolpaths": [] })), None);
+        assert_eq!(left_behind(&json!({})), None, "a design with no job");
     }
 
     #[test]

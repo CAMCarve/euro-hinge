@@ -270,7 +270,7 @@
               "type": "boolean",
               "default": true,
               "title": "Create toolpaths",
-              "description": "Draw the cup and screw circles and the door outlines as sketches and write the toolpaths over them with the design's own routing commands — \"Hinge Hole Pocket\", the screw holes (milled or drilled by the choice above), then \"Hinge Door Profile\" cutting each door out: drawn, timed, and editable from the Routing tab like one made from its own form. The bits become the design's tools, under the names the run owns; the job's material is set to the doors' bounding box",
+              "description": "Draw the cup and screw circles and the door outlines as sketches and write the toolpaths over them with the design's own routing commands — \"Hinge Hole Pocket\", the screw holes (milled or drilled by the choice above), then \"Hinge Door Profile\" cutting each door out: drawn, timed, and editable from the Routing tab like one made from its own form. The bits become the design's tools, under the names the run owns; the job's material grows when the doors don't fit. Off, a run stops while the design still has the last run's toolpaths, which cut the doors it would replace",
               "x-solidcraft-section": "Toolpaths"
             },
             "material": {
