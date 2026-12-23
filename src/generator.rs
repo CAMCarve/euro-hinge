@@ -80,6 +80,10 @@ pub struct Spec {
     pub count: usize,
     pub corner_inset: f64,
     pub part_gap: f64,
+    /// Whether the form is in inches: the reply gives its lengths in the same units.
+    pub inches: bool,
+    /// The job's corner, which the doors run from, mm. The design's, not the form's.
+    pub corner: (f64, f64),
     pub door_sets: usize,
     pub doors_per: usize,
     pub kerf: f64,
@@ -100,7 +104,7 @@ pub struct Spec {
     pub cup_bit: f64,
     pub screw_bit: f64,
     pub drill_bit: f64,
-    /// The Door Profile toolpath's bit, and its holding tabs per door (0: none, as the gadget).
+    /// The Hinge Door Profile toolpath's bit, and its holding tabs per door (0: none, as the gadget).
     pub profile_bit: f64,
     pub profile_tabs: usize,
 }
@@ -123,6 +127,8 @@ impl Spec {
             count: count("count", 2.0)? as usize,
             corner_inset: len("corner_inset", 88.9)?,
             part_gap: len("part_gap", 38.1)?,
+            inches: units == "in",
+            corner: (0.0, 0.0),
             door_sets: count("door_sets", 1.0)? as usize,
             doors_per: count("doors_per", 1.0)? as usize,
             kerf: len("door_kerf", 3.175)?,
@@ -352,13 +358,25 @@ fn door_x_str(spec: &Spec, i: usize) -> String {
 }
 
 fn door_x(spec: &Spec, i: usize) -> Value {
-    json!(door_x_str(spec, i))
+    json!(from_corner(spec.corner.0, "EH_JobX", door_x_str(spec, i)))
 }
 
-/// A door-local X coordinate as this door's world X. Only X shifts: doors run along X,
-/// and every door's bottom edge is at world y = 0, so local Y and Z are world already.
+/// An expression moved to the job's corner: from the parameter `corner`, which the design has only
+/// when the job's corner is not at 0 along that axis (`at`).
+fn from_corner(at: f64, corner: &str, expr: String) -> String {
+    if at == 0.0 { expr } else { format!("{corner} + ({expr})") }
+}
+
+/// A door-local X coordinate as this door's world X: doors run along X.
 fn world_x_str(spec: &Spec, i: usize, local: &str) -> String {
-    if i == 0 { local.to_string() } else { format!("{} + ({local})", door_x_str(spec, i)) }
+    let x = if i == 0 { local.to_string() } else { format!("{} + ({local})", door_x_str(spec, i)) };
+    from_corner(spec.corner.0, "EH_JobX", x)
+}
+
+/// A door-local Y coordinate as its world Y: every door's bottom edge is at the job's corner. Z
+/// is the world's already.
+fn world_y_str(spec: &Spec, local: &str) -> String {
+    from_corner(spec.corner.1, "EH_JobY", local.to_string())
 }
 
 fn world_x(spec: &Spec, i: usize, local: &str) -> Value {
@@ -451,6 +469,11 @@ pub fn plan(spec: &Spec, warnings: Vec<String>) -> Plan {
     p("CornerInset", spec.corner_inset, &mut parameters);
     p("PartGap", spec.part_gap, &mut parameters);
     p("DoorKerf", spec.kerf, &mut parameters);
+    for (name, at) in [("JobX", spec.corner.0), ("JobY", spec.corner.1)] {
+        if at != 0.0 {
+            p(name, at, &mut parameters);
+        }
+    }
     p("CupDia", spec.cup_dia, &mut parameters);
     p("CupDepth", spec.cup_depth, &mut parameters);
     p("CupSetBack", spec.cup_set_back, &mut parameters);
@@ -477,7 +500,7 @@ pub fn plan(spec: &Spec, warnings: Vec<String>) -> Plan {
                 "width": DOOR_H_EXPR,
                 "height": "EH_DoorT",
                 // Top face on the XY plane: the routing job's material top.
-                "corner": [door_x(spec, i), 0, "-EH_DoorT"],
+                "corner": [door_x(spec, i), world_y_str(spec, "0"), "-EH_DoorT"],
             }),
         ));
         // The cup pocket: its base CupDepth below the door's top face (Z 0), 2 mm proud of it.
@@ -487,7 +510,7 @@ pub fn plan(spec: &Spec, warnings: Vec<String>) -> Plan {
                 "name": format!("EH_Cup_{n}"),
                 "diameter": "EH_CupDia",
                 "height": "(EH_CupDepth + 2)",
-                "base": [world_x(spec, i, &hx.cup.0), json!(hx.cup.1), "-EH_CupDepth"],
+                "base": [world_x(spec, i, &hx.cup.0), json!(world_y_str(spec, &hx.cup.1)), "-EH_CupDepth"],
                 "operation": "cut",
                 "targets": [body],
             }),
@@ -499,7 +522,7 @@ pub fn plan(spec: &Spec, warnings: Vec<String>) -> Plan {
                     "name": format!("EH_Screw{s}_{n}"),
                     "diameter": "EH_ScrewDia",
                     "height": format!("({sd} + 2)"),
-                    "base": [world_x(spec, i, sx), json!(sy), format!("-{sd}")],
+                    "base": [world_x(spec, i, sx), json!(world_y_str(spec, sy)), format!("-{sd}")],
                     "operation": "cut",
                     "targets": [body],
                 }),
@@ -552,26 +575,27 @@ pub fn sketch_circles(spec: &Spec) -> (Vec<SketchCircle>, Vec<SketchCircle>) {
         for k in 0..spec.count {
             let cup_x = if dx != 0 { world_x_str(spec, i, &walk(&hx.cup.0, k, dx, &hx.spacing)) } else { world_x_str(spec, i, &hx.cup.0) };
             let cup_y = if dy != 0 { walk(&hx.cup.1, k, dy, &hx.spacing) } else { hx.cup.1.clone() };
-            cups.push(SketchCircle { x: cup_x, y: cup_y, r: "(EH_CupDia/2)".into() });
+            cups.push(SketchCircle { x: cup_x, y: world_y_str(spec, &cup_y), r: "(EH_CupDia/2)".into() });
             for (sx, sy) in [&hx.screw_a, &hx.screw_b] {
                 let x = if dx != 0 { world_x_str(spec, i, &walk(sx, k, dx, &hx.spacing)) } else { world_x_str(spec, i, sx) };
                 let y = if dy != 0 { walk(sy, k, dy, &hx.spacing) } else { sy.clone() };
-                screws.push(SketchCircle { x, y, r: "(EH_ScrewDia/2)".into() });
+                screws.push(SketchCircle { x, y: world_y_str(spec, &y), r: "(EH_ScrewDia/2)".into() });
             }
         }
     }
     (cups, screws)
 }
 
-/// Each door's outline, for the Door Profile toolpath: its two opposite corners
+/// Each door's outline, for the Hinge Door Profile toolpath: its two opposite corners
 /// `(x0, y0, x1, y1)` as expressions over the design's parameters, so the outlines follow the
-/// doors. Doors run along X from world (0, 0), each one door plus a part gap further on.
+/// doors. Doors run along X from the job's corner, each one door plus a part gap further on.
 pub fn door_outlines(spec: &Spec) -> Vec<[String; 4]> {
     (0..spec.door_count())
         .map(|i| {
             let x0 = door_x_str(spec, i);
             let x1 = if i == 0 { door_w_expr(spec) } else { format!("{x0} + {}", door_w_expr(spec)) };
-            [x0, "0".to_string(), x1, DOOR_H_EXPR.to_string()]
+            let x = |x: String| from_corner(spec.corner.0, "EH_JobX", x);
+            [x(x0), world_y_str(spec, "0"), x(x1), world_y_str(spec, DOOR_H_EXPR)]
         })
         .collect()
 }
@@ -592,6 +616,9 @@ mod tests {
             form.insert("units".into(), json!(units));
             let sent = Spec::from_form(&Value::Object(form)).unwrap();
             let none = Spec::from_form(&json!({})).unwrap();
+            assert_eq!(sent.inches, units == "in");
+            // The units are only for the reply: every size is the same.
+            let sent = Spec { inches: none.inches, ..sent };
             assert_eq!(format!("{sent:?}"), format!("{none:?}"), "{units}");
         }
     }
@@ -712,6 +739,44 @@ mod tests {
             };
         }
         out
+    }
+
+    /// A job whose corner is elsewhere moves the doors, their holes and the toolpaths' drawings,
+    /// all by as much.
+    #[test]
+    fn everything_moves_with_the_jobs_corner() {
+        for placement in Placement::ALL {
+            let s = Spec::from_form(&json!({"door_sets": 1, "doors_per": 2, "placement": placement})).unwrap();
+            let moved = Spec { corner: (50.0, -30.0), ..s.clone() };
+            let (a, b) = (plan(&s, vec![]), plan(&moved, vec![]));
+            let (pa, pb) = (param_values(&a), param_values(&b));
+            assert!(!pa.contains_key("EH_JobX"), "no parameter for a corner at the origin");
+            let mut points = 0;
+            for ((_, ca), (_, cb)) in a.commands.iter().zip(&b.commands) {
+                for key in ["corner", "base"] {
+                    if ca[key].is_array() {
+                        let (qa, qb) = (eval_point(&ca[key], &pa), eval_point(&cb[key], &pb));
+                        let d = [qb[0] - qa[0], qb[1] - qa[1], qb[2] - qa[2]];
+                        assert!((d[0] - 50.0).abs() < 1e-9 && (d[1] + 30.0).abs() < 1e-9 && d[2].abs() < 1e-9, "{ca} {cb}");
+                        points += 1;
+                    }
+                }
+            }
+            // Two doors, each a box, a cup and two screws.
+            assert_eq!(points, 8);
+            let circles = |s: &Spec, p: &HashMap<String, f64>| {
+                let (cups, screws) = sketch_circles(s);
+                cups.iter().chain(&screws).map(|c| (eval(&c.x, p), eval(&c.y, p))).collect::<Vec<_>>()
+            };
+            for ((xa, ya), (xb, yb)) in circles(&s, &pa).into_iter().zip(circles(&moved, &pb)) {
+                assert!((xb - xa - 50.0).abs() < 1e-9 && (yb - ya + 30.0).abs() < 1e-9);
+            }
+            for (oa, ob) in door_outlines(&s).iter().zip(door_outlines(&moved)) {
+                for (k, by) in [50.0, -30.0, 50.0, -30.0].into_iter().enumerate() {
+                    assert!((eval(&ob[k], &pb) - eval(&oa[k], &pa) - by).abs() < 1e-9);
+                }
+            }
+        }
     }
 
     /// The plan's parameters as values (mm and counts).

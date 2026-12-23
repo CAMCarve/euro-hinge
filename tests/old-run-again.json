@@ -1,0 +1,21 @@
+{
+  "entry": "euro-hinge",
+  "description": "A design an earlier version made, run again in another material: the old Door Profile is this plugin's own, so it is replaced and not named among the design's other toolpaths",
+  "design": "design-old-run.sc",
+  "params": {
+    "material": "Aluminium"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "material": "Aluminium",
+        "warnings": [
+          "the job's material is now Aluminium (it was MDF), and the design's other toolpaths are cut in it too: check Profile before exporting"
+        ]
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

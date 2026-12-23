@@ -1,0 +1,11 @@
+{
+  "entry": "euro-hinge",
+  "description": "A design an earlier version made, its cut-out toolpath still named Door Profile, run again with the toolpaths off: the run is refused, since those toolpaths cut the doors it would replace",
+  "design": "design-old-run.sc",
+  "params": {
+    "create_toolpaths": false
+  },
+  "expect": {
+    "error": "invalid_input"
+  }
+}

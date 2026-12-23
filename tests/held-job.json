@@ -1,0 +1,36 @@
+{
+  "entry": "euro-hinge",
+  "description": "A design whose job has its corner at 50, 30 and 25 mm material, 400 x 300: the run keeps the corner and the thickness, builds the door from that corner, grows the material to hold it, and says all three",
+  "design": "design-held-job.sc",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "warnings": [
+          "the design's job has its corner at 50 mm, 30 mm: the run keeps it and lays the doors out from there",
+          "the design's job has 25 mm thick material and the doors are 19 mm thick: the run changes neither, so cutting them out stops 6 mm above the bottom of it, and they stay joined to it. Make the two the same",
+          "the job's material grows to hold the doors: 400 mm x 300 mm becomes 482 mm x 732 mm"
+        ]
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "bbox": {
+            "min": [
+              50,
+              30,
+              -19
+            ],
+            "max": [
+              532,
+              762,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
