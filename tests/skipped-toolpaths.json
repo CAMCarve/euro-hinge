@@ -1,10 +1,11 @@
 {
   "entry": "euro-hinge",
-  "description": "More doors than a run has commands for, in a design that has a job: the toolpaths are skipped, the job is left as it was, and the reply does not say it grew",
+  "description": "More doors than a run has commands for, closer together than the bit, in a design that has a job: the toolpaths are skipped and the job is left as it was, so the reply says nothing of the job or of cutting the doors out",
   "design": "design-held-job.sc",
   "params": {
     "door_sets": "9",
-    "doors_per": "2"
+    "doors_per": "2",
+    "part_gap": "5"
   },
   "expect": {
     "reply": {

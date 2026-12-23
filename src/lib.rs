@@ -181,10 +181,12 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     // The design's job, which the doors run from the corner of.
     let held = if spec.toolpaths { run("routing.job_setup", &json!({}))? } else { Value::Null };
     spec.corner = routing::job_corner(&held);
-    let job_said = if spec.toolpaths { routing::job_warnings(&spec, &held) } else { vec![] };
+    // What is said of cutting the doors out, and of the job they are cut in.
+    let mut cut_said = Vec::new();
     if spec.toolpaths {
-        warnings.extend(job_said.iter().cloned());
-        warnings.extend(routing::gap_warning(spec.part_gap, spec.profile_bit, spec.door_count(), routing::show));
+        cut_said = routing::job_warnings(&spec, &held);
+        cut_said.extend(routing::gap_warning(spec.part_gap, spec.profile_bit, spec.door_count(), |v| routing::show(v, spec.inches)));
+        warnings.extend(cut_said.iter().cloned());
     }
     let mut plan = generator::plan(&spec, warnings);
     // The design's routing, read once: the toolpaths this plugin made last run are removed here,
@@ -234,7 +236,7 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     };
     if toolpaths.is_empty() {
         // Skipped, short of commands: the job is as it was, and nothing is cut in it.
-        plan.warnings.retain(|w| !job_said.contains(w));
+        plan.warnings.retain(|w| !cut_said.contains(w));
     }
     if !toolpaths.is_empty() {
         plan.warnings.extend(BitPlan::lines(&owned.warnings, &used));

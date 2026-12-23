@@ -1,0 +1,21 @@
+{
+  "entry": "euro-hinge",
+  "description": "The inch form with a part gap narrower than the bit: the reply gives both in inches",
+  "params": {
+    "units": "in",
+    "doors_per": "2",
+    "part_gap": "3/16"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "warnings": [
+          "the gap between the doors (0.1875 in) is narrower than the 0.25 in bit that cuts them out: it cuts into the next door. Make the gap at least 0.25 in"
+        ]
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

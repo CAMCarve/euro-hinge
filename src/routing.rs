@@ -140,9 +140,9 @@ fn needs(s: &Spec) -> (f64, f64, f64) {
     (n * s.door_w() + (n - 1.0) * s.part_gap, s.door_h(), s.door_t)
 }
 
-/// A length as the reply gives it.
-pub fn show(mm: f64) -> String {
-    format!("{} mm", (mm * 1000.0).round() / 1000.0)
+/// A length as the reply gives it, in the form's units.
+pub fn show(mm: f64, inches: bool) -> String {
+    if inches { format!("{} in", (mm / 25.4 * 10_000.0).round() / 10_000.0) } else { format!("{} mm", (mm * 1000.0).round() / 1000.0) }
 }
 
 /// The Job Setup write, or None when the design's job needs none. A design with no job gets one at
@@ -169,7 +169,7 @@ pub fn job_corner(held: &Value) -> (f64, f64) {
 pub fn job_warnings(s: &Spec, held: &Value) -> Vec<String> {
     let Some(job) = held.get("job").filter(|j| !j.is_null()) else { return Vec::new() };
     let (w, h, thickness) = needs(s);
-    let u = |v: f64| show(v);
+    let u = |v: f64| show(v, s.inches);
     let mut out = Vec::new();
     let (x, y) = job_corner(held);
     if x != 0.0 || y != 0.0 {
@@ -327,6 +327,7 @@ mod tests {
 
     #[test]
     fn a_gap_narrower_than_the_bit_is_said() {
+        assert_eq!((show(6.35, false), show(6.35, true)), ("6.35 mm".into(), "0.25 in".into()), "in the form's units");
         let show = |v: f64| format!("{v} mm");
         let said = gap_warning(6.0, 6.35, 2, show).unwrap();
         assert!(said.contains("6 mm") && said.contains("at least 6.35 mm"), "{said}");

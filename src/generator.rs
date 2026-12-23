@@ -80,6 +80,8 @@ pub struct Spec {
     pub count: usize,
     pub corner_inset: f64,
     pub part_gap: f64,
+    /// Whether the form is in inches: the reply gives its lengths in the same units.
+    pub inches: bool,
     /// The job's corner, which the doors run from, mm. The design's, not the form's.
     pub corner: (f64, f64),
     pub door_sets: usize,
@@ -125,6 +127,7 @@ impl Spec {
             count: count("count", 2.0)? as usize,
             corner_inset: len("corner_inset", 88.9)?,
             part_gap: len("part_gap", 38.1)?,
+            inches: units == "in",
             corner: (0.0, 0.0),
             door_sets: count("door_sets", 1.0)? as usize,
             doors_per: count("doors_per", 1.0)? as usize,
@@ -613,6 +616,9 @@ mod tests {
             form.insert("units".into(), json!(units));
             let sent = Spec::from_form(&Value::Object(form)).unwrap();
             let none = Spec::from_form(&json!({})).unwrap();
+            assert_eq!(sent.inches, units == "in");
+            // The units are only for the reply: every size is the same.
+            let sent = Spec { inches: none.inches, ..sent };
             assert_eq!(format!("{sent:?}"), format!("{none:?}"), "{units}");
         }
     }
