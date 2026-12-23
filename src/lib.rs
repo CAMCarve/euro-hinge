@@ -181,8 +181,9 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     // The design's job, which the doors run from the corner of.
     let held = if spec.toolpaths { run("routing.job_setup", &json!({}))? } else { Value::Null };
     spec.corner = routing::job_corner(&held);
+    let job_said = if spec.toolpaths { routing::job_warnings(&spec, &held) } else { vec![] };
     if spec.toolpaths {
-        warnings.extend(routing::job_warnings(&spec, &held));
+        warnings.extend(job_said.iter().cloned());
         warnings.extend(routing::gap_warning(spec.part_gap, spec.profile_bit, spec.door_count(), routing::show));
     }
     let mut plan = generator::plan(&spec, warnings);
@@ -231,6 +232,10 @@ fn build(p: &Value) -> Result<Value, PluginError> {
         Some(_) => toolpath_phase(&owned, job_call.as_ref(), &spec, &mut plan.warnings)?,
         None => vec![],
     };
+    if toolpaths.is_empty() {
+        // Skipped, short of commands: the job is as it was, and nothing is cut in it.
+        plan.warnings.retain(|w| !job_said.contains(w));
+    }
     if !toolpaths.is_empty() {
         plan.warnings.extend(BitPlan::lines(&owned.warnings, &used));
     }

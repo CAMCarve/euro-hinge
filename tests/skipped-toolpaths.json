@@ -1,0 +1,18 @@
+{
+  "entry": "euro-hinge",
+  "description": "More doors than a run has commands for, in a design that has a job: the toolpaths are skipped, the job is left as it was, and the reply does not say it grew",
+  "design": "design-held-job.sc",
+  "params": {
+    "door_sets": "9",
+    "doors_per": "2"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "warnings": [
+          "the toolpaths need 141 more host commands than this run's budget has left: they were skipped (the doors and their pockets are complete); build fewer doors at a time"
+        ]
+      }
+    }
+  }
+}
