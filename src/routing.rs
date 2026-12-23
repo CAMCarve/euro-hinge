@@ -1,10 +1,11 @@
 //! The routing toolpaths the run asks for: "Hinge Hole Pocket" over the cup circles, the
-//! screw holes milled as pockets or drilled, by the run's Screw holes choice, and "Door
-//! Profile" cutting each door out — as the gadget's milling options make them. They are the
+//! screw holes milled as pockets or drilled, by the run's Screw holes choice, and "Hinge
+//! Door Profile" cutting each door out — as the gadget's milling options make them. They are the
 //! design's own routing toolpaths, made by the native `routing.*` commands over the sketches
 //! the run draws: drawn, timed, and editable or redrawable from the Routing tab like one made
 //! from its own form. Nothing here calls SolidCraft, so it is unit-tested natively.
 
+use crate::generator::Spec;
 use crate::own_bits::OwnBit;
 use serde_json::{Value, json};
 
@@ -14,11 +15,24 @@ pub const OUTLINES_SKETCH: &str = "EH_DoorOutlines";
 pub const CUP_PATH: &str = "Hinge Hole Pocket";
 pub const SCREWS_MILLED: &str = "Milled Screw Holes";
 pub const SCREWS_DRILLED: &str = "Drilled Screw Holes";
-pub const DOOR_PROFILE: &str = "Door Profile";
+pub const DOOR_PROFILE: &str = "Hinge Door Profile";
+/// What [`DOOR_PROFILE`] was called before it had a name of its own: the Cabinet Door plugin's had
+/// it too.
+const OLD_DOOR_PROFILE: &str = "Door Profile";
 
 /// The names this plugin's toolpaths can carry: a re-run removes all of them and makes its
 /// own again, so a create never meets a name the job already holds.
 pub const OURS: [&str; 4] = [CUP_PATH, SCREWS_MILLED, SCREWS_DRILLED, DOOR_PROFILE];
+
+/// Whether a toolpath of `routing.list`'s is this plugin's, from an earlier run. An old one named
+/// "Door Profile" is when it cuts with this plugin's own bit.
+pub fn is_ours(toolpath: &Value) -> bool {
+    match toolpath["name"].as_str() {
+        Some(OLD_DOOR_PROFILE) => toolpath["kind"]["tool"]["library_name"] == PROFILE_TOOL,
+        Some(name) => OURS.contains(&name),
+        None => false,
+    }
+}
 
 /// The design tools the run's toolpaths cut with: the form's bit diameters, under names the
 /// run owns. The form owns the sizes; the Routing tab owns the cutting data beside them.
@@ -58,9 +72,9 @@ fn pocket_ask(name: &'static str, sketch: &'static str, tool: &'static str, dept
 }
 
 /// The run's toolpaths, in cutting order: the pockets, then the doors cut out. (The gadget
-/// lists Door Profile first; cutting the doors free before pocketing them would leave the
+/// lists its door profile first; cutting the doors free before pocketing them would leave the
 /// pockets to be cut in loose parts.)
-pub fn asks(spec: &crate::generator::Spec) -> Vec<Ask> {
+pub fn asks(spec: &Spec) -> Vec<Ask> {
     let mut out = vec![pocket_ask(CUP_PATH, CUPS_SKETCH, CUP_TOOL, spec.cup_depth)];
     match spec.screw_mode {
         // Milled to the form's Screw hole depth (the gadget mills them to the cup's).
@@ -104,7 +118,7 @@ pub fn asks(spec: &crate::generator::Spec) -> Vec<Ask> {
 }
 
 /// The tools the run's toolpaths cut with: (name, kind, diameter), in cutting order.
-pub fn tools(spec: &crate::generator::Spec) -> Vec<(&'static str, &'static str, f64)> {
+pub fn tools(spec: &Spec) -> Vec<(&'static str, &'static str, f64)> {
     let mut out = vec![(CUP_TOOL, "end_mill", spec.cup_bit)];
     match spec.screw_mode {
         crate::generator::ScrewMode::Pocketing => out.push((SCREW_TOOL, "end_mill", spec.screw_bit)),
@@ -115,22 +129,82 @@ pub fn tools(spec: &crate::generator::Spec) -> Vec<(&'static str, &'static str, 
 }
 
 /// [`tools`] as the shared bit plan takes them.
-pub fn own_bits(spec: &crate::generator::Spec) -> Vec<OwnBit> {
+pub fn own_bits(spec: &Spec) -> Vec<OwnBit> {
     tools(spec).into_iter().map(|(name, kind, diameter)| OwnBit { name: name.into(), kind: kind.into(), diameter, angle_deg: None }).collect()
 }
 
-/// The material the job's toolpaths are cut in, as a `routing.job_setup` call: the doors'
-/// bounding box — they run along X from the origin, one part gap apart, as the generator lays
-/// them out — and one door's thickness. The job's type and units are not given: the design
-/// keeps what it holds (single-sided millimetres until it says otherwise).
-pub fn job_setup(spec: &crate::generator::Spec) -> Value {
-    let n = spec.door_count() as f64;
-    json!({
-        "width": n * spec.door_w() + (n - 1.0) * spec.part_gap,
-        "height": spec.door_h(),
-        "thickness": spec.door_t,
-        "x": 0.0,
-        "y": 0.0,
+/// What the doors need of the material, mm: their bounding box — they run along X from its corner,
+/// one part gap apart, as the generator lays them out — and one door's thickness.
+fn needs(s: &Spec) -> (f64, f64, f64) {
+    let n = s.door_count() as f64;
+    (n * s.door_w() + (n - 1.0) * s.part_gap, s.door_h(), s.door_t)
+}
+
+/// A length as the reply gives it.
+pub fn show(mm: f64) -> String {
+    format!("{} mm", (mm * 1000.0).round() / 1000.0)
+}
+
+/// The Job Setup write, or None when the design's job needs none. A design with no job gets one at
+/// the origin with the size and thickness the doors need. A design that has one keeps its corner,
+/// its thickness and its size: every other toolpath in it is placed by them. Its material only
+/// grows, when the doors don't fit on it. [`job_warnings`] says what differed. The job's type and
+/// units are never given. `held` is a `routing.job_setup` read's reply.
+pub fn job_setup_call(s: &Spec, held: &Value) -> Option<Value> {
+    let (w, h, thickness) = needs(s);
+    let Some(job) = held.get("job").filter(|j| !j.is_null()) else {
+        return Some(json!({ "width": w, "height": h, "thickness": thickness, "x": 0.0, "y": 0.0 }));
+    };
+    let (hw, hh) = (job["width"].as_f64().unwrap_or(0.0), job["height"].as_f64().unwrap_or(0.0));
+    (w > hw + 1e-9 || h > hh + 1e-9).then(|| json!({ "width": w.max(hw), "height": h.max(hh) }))
+}
+
+/// The corner of the design's job, where the doors are laid out from; the origin when it has none.
+pub fn job_corner(held: &Value) -> (f64, f64) {
+    let job = &held["job"];
+    (job["x"].as_f64().unwrap_or(0.0), job["y"].as_f64().unwrap_or(0.0))
+}
+
+/// What the run says when the design's job is not what the doors would have set.
+pub fn job_warnings(s: &Spec, held: &Value) -> Vec<String> {
+    let Some(job) = held.get("job").filter(|j| !j.is_null()) else { return Vec::new() };
+    let (w, h, thickness) = needs(s);
+    let u = |v: f64| show(v);
+    let mut out = Vec::new();
+    let (x, y) = job_corner(held);
+    if x != 0.0 || y != 0.0 {
+        out.push(format!("the design's job has its corner at {}, {}: the run keeps it and lays the doors out from there", u(x), u(y)));
+    }
+    let stock = job["thickness"].as_f64().unwrap_or(thickness);
+    if (stock - thickness).abs() > 1e-6 {
+        let so = if stock > thickness {
+            format!("cutting them out stops {} above the bottom of it, and they stay joined to it", u(stock - thickness))
+        } else {
+            format!("cutting them out goes {} below the bottom of it", u(thickness - stock))
+        };
+        out.push(format!(
+            "the design's job has {} thick material and the doors are {} thick: the run changes neither, so {so}. Make the two the same",
+            u(stock),
+            u(thickness)
+        ));
+    }
+    let (hw, hh) = (job["width"].as_f64().unwrap_or(0.0), job["height"].as_f64().unwrap_or(0.0));
+    if w > hw + 1e-9 || h > hh + 1e-9 {
+        out.push(format!("the job's material grows to hold the doors: {} x {} becomes {} x {}", u(hw), u(hh), u(w.max(hw)), u(h.max(hh))));
+    }
+    out
+}
+
+/// What the run says when the bit that cuts the doors out is wider than the gap between them: it
+/// cuts into the next door. The gap is the form's, so it is said, never changed.
+pub fn gap_warning(gap: f64, bit: f64, doors: usize, show: impl Fn(f64) -> String) -> Option<String> {
+    (doors > 1 && gap < bit - 1e-9).then(|| {
+        format!(
+            "the gap between the doors ({}) is narrower than the {} bit that cuts them out: it cuts into the next door. Make the gap at least {}",
+            show(gap),
+            show(bit),
+            show(bit)
+        )
     })
 }
 
@@ -143,7 +217,7 @@ pub fn all_profiles(sketch_id: u64) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::generator::{Placement, ScrewMode, Spec};
+    use crate::generator::{Placement, ScrewMode};
     use serde_json::json;
 
     fn spec(mode: ScrewMode) -> Spec {
@@ -224,15 +298,48 @@ mod tests {
     fn the_material_covers_every_door() {
         let mut s = Spec::from_form(&json!({"door_sets": 2, "doors_per": 2})).unwrap();
         s.part_gap = 10.0;
-        let j = job_setup(&s);
         // Four doors: two openings' worth of width plus three part gaps.
-        let want = 4.0 * s.door_w() + 3.0 * 10.0;
-        assert!((j["width"].as_f64().unwrap() - want).abs() < 1e-9, "{j}");
-        assert!((j["height"].as_f64().unwrap() - s.door_h()).abs() < 1e-9);
-        assert!((j["thickness"].as_f64().unwrap() - s.door_t).abs() < 1e-9);
-        assert_eq!(j["x"], json!(0.0), "the doors start at the origin");
-        assert_eq!(j["y"], json!(0.0));
-        assert!(j.get("job_type").is_none() && j.get("units").is_none(), "the job's type and units are the design's");
+        assert_eq!(needs(&s), (4.0 * s.door_w() + 3.0 * 10.0, s.door_h(), s.door_t));
+    }
+
+    #[test]
+    fn a_held_job_keeps_its_corner_thickness_and_size() {
+        let s = Spec::from_form(&json!({"door_sets": 2, "doors_per": 2})).unwrap();
+        let (w, h, t) = needs(&s);
+        // No job: the run's own, at the origin.
+        for held in [json!({}), json!({ "job": null })] {
+            let j = job_setup_call(&s, &held).unwrap();
+            assert_eq!(j, json!({ "width": w, "height": h, "thickness": t, "x": 0.0, "y": 0.0 }));
+            assert!(job_warnings(&s, &held).is_empty());
+        }
+        // A bigger job, elsewhere and thicker: nothing is written, and both differences are said.
+        let held = json!({ "job": { "width": w + 500.0, "height": h + 500.0, "thickness": t + 6.0, "x": 50.0, "y": 30.0 } });
+        assert_eq!(job_setup_call(&s, &held), None);
+        assert_eq!(job_corner(&held), (50.0, 30.0));
+        let said = job_warnings(&s, &held);
+        assert!(said.len() == 2 && said[0].contains("corner") && said[1].contains("stay joined"), "{said:?}");
+        // One too short: its height grows, and nothing else changes.
+        let held = json!({ "job": { "width": w + 500.0, "height": h - 100.0, "thickness": t, "x": 0.0, "y": 0.0 } });
+        assert_eq!(job_setup_call(&s, &held), Some(json!({ "width": w + 500.0, "height": h })));
+        let said = job_warnings(&s, &held);
+        assert!(said.len() == 1 && said[0].contains("grows"), "{said:?}");
+    }
+
+    #[test]
+    fn a_gap_narrower_than_the_bit_is_said() {
+        let show = |v: f64| format!("{v} mm");
+        let said = gap_warning(6.0, 6.35, 2, show).unwrap();
+        assert!(said.contains("6 mm") && said.contains("at least 6.35 mm"), "{said}");
+        assert_eq!(gap_warning(6.35, 6.35, 2, show), None, "a gap as wide as the bit is enough");
+        assert_eq!(gap_warning(6.0, 6.35, 1, show), None, "one door has no next one");
+    }
+
+    #[test]
+    fn an_old_door_profile_is_told_from_the_cabinet_plugins() {
+        let named = |name: &str, tool: &str| json!({ "name": name, "kind": { "type": "profile", "tool": { "library_name": tool } } });
+        assert!(is_ours(&named("Door Profile", PROFILE_TOOL)));
+        assert!(!is_ours(&named("Door Profile", "MD_ProfileBit")) && !is_ours(&named("Door Profile", "1/4 in end mill")));
+        assert!(is_ours(&named(DOOR_PROFILE, PROFILE_TOOL)) && !is_ours(&named("Cabinet Door Profile", "MD_ProfileBit")));
     }
 
     #[test]

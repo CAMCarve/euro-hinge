@@ -1,0 +1,20 @@
+{
+  "entry": "euro-hinge",
+  "description": "A design an earlier version made, its cut-out toolpath still named Door Profile, run again with the toolpaths off: the doors are built again and the toolpaths that cut the old ones go with them, and the reply names them",
+  "design": "design-old-run.sc",
+  "params": {
+    "create_toolpaths": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "warnings": [
+          "the last run's toolpaths were removed with the doors they cut: Hinge Hole Pocket, Milled Screw Holes, Door Profile"
+        ]
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

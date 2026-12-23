@@ -1,0 +1,20 @@
+{
+  "entry": "euro-hinge",
+  "description": "Two doors closer together than the bit that cuts them out: built as entered, and said",
+  "params": {
+    "doors_per": "2",
+    "part_gap": "5"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "warnings": [
+          "the gap between the doors (5 mm) is narrower than the 6.35 mm bit that cuts them out: it cuts into the next door. Make the gap at least 6.35 mm"
+        ]
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

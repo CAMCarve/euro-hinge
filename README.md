@@ -88,9 +88,14 @@ commands:
   (every hinge of every door, as the gadget's layers are), and the doors'
   outlines as a third, `EH_DoorOutlines`; their positions and sizes are
   expressions over the `EH_` parameters, so they follow the doors.
-- The job's material is set to the doors' bounding box and one door's
-  thickness. The job's type and units are left as the design holds them
-  (single-sided millimetres until it says otherwise).
+- A design with no routing job gets one: material as big as the doors' bounding
+  box, as thick as a door, its corner at 0, 0. A design that has a job keeps
+  it: the doors are laid out from its corner, and its material grows only when
+  they don't fit. When it is not as thick as the doors, neither is changed and
+  the reply says what that means for cutting them out. The job's type and
+  units are left as they are.
+- The reply also says when the part gap is narrower than the profile bit, which
+  would cut into the next door.
 - The bits become the design's tools — `EH_CupBit`, `EH_ScrewBit` (pocketing)
   or `EH_DrillBit` (drilling), `EH_ProfileBit` — added when the design does
   not have them, edited to the form's diameters when it does. When such a bit has no cutting data for the job's
@@ -108,9 +113,9 @@ commands:
   the cup depth, offset clearing, no ramp — the gadget's settings); **Milled
   Screw Holes** (pocket) or **Drilled Screw Holes** (drilling, pecking with
   full retracts), to the screw depth, following the Screw holes choice; then
-  **Door Profile** (profile outside each door's outline, through its
+  **Hinge Door Profile** (profile outside each door's outline, through its
   thickness, climb, with the form's tabs per door — none by default, as the
-  gadget's). The gadget lists Door Profile first; it comes last here, since
+  gadget's). The gadget lists its door profile first; it comes last here, since
   cutting the doors free before pocketing them would leave the pockets to be
   cut in loose parts.
 - They are ordinary routing toolpaths: computed and drawn by the design, with

@@ -6,7 +6,7 @@
       "result": {
         "doors": 1,
         "hinges": 2,
-        "toolpaths": ["Hinge Hole Pocket", "Milled Screw Holes", "Door Profile"]
+        "toolpaths": ["Hinge Hole Pocket", "Milled Screw Holes", "Hinge Door Profile"]
       }
     },
     "model": {

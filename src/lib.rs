@@ -81,19 +81,23 @@ fn cleanup() -> Result<(), PluginError> {
 /// a re-run makes them all again, and a create refuses a name the job already holds. A
 /// routing toolpath is a job definition, not a drawing — removing one touches no sketch —
 /// so this runs before `cleanup` takes the circles and outlines with it.
-fn remove_stale(list: &Value) -> Result<(), PluginError> {
-    let Some(toolpaths) = list["toolpaths"].as_array() else { return Ok(()) };
+/// A run with the toolpaths off removes them too: the doors they cut, and the drawings they cut
+/// them from, are replaced. Returns the names removed.
+fn remove_stale(list: &Value) -> Result<Vec<String>, PluginError> {
+    let mut removed = Vec::new();
+    let Some(toolpaths) = list["toolpaths"].as_array() else { return Ok(removed) };
     for tp in toolpaths {
         let Some(name) = tp["name"].as_str() else { continue };
-        if routing::OURS.contains(&name) {
+        if routing::is_ours(tp) {
             run("routing.toolpath.delete", &json!({ "toolpath": name }))?;
+            removed.push(name.to_string());
         }
     }
-    Ok(())
+    Ok(removed)
 }
 
-/// The toolpath phase: set the job's material to the doors' bounding box, make the bits the
-/// run's toolpaths cut with as the design's tools (added when the design does not have them,
+/// The toolpath phase: change the job when the doors need it (`job`, a `routing.job_setup` call),
+/// make the bits the run's toolpaths cut with as the design's tools (added when the design does not have them,
 /// edited to the form's sizes when it does — the Routing tab's cutting data is left alone),
 /// draw the circles and door outlines as the three sketches, and write the toolpaths over
 /// them — pocket the cup holes, pocket or drill the screw holes by the form's choice, then
@@ -101,12 +105,7 @@ fn remove_stale(list: &Value) -> Result<(), PluginError> {
 /// ends the whole run (and undoes it), so what could fail is checked first: without the
 /// command budget, the toolpaths are skipped with a warning and the doors stand. Returns the
 /// toolpath names made.
-fn toolpath_phase(
-    tools: &BitPlan,
-    changed: Option<&Material>,
-    spec: &generator::Spec,
-    warnings: &mut Vec<String>,
-) -> Result<Vec<String>, PluginError> {
+fn toolpath_phase(tools: &BitPlan, job: Option<&Value>, spec: &generator::Spec, warnings: &mut Vec<String>) -> Result<Vec<String>, PluginError> {
     let asks = routing::asks(spec);
     let (cups, screws) = generator::sketch_circles(spec);
     let outlines = generator::door_outlines(spec);
@@ -120,14 +119,10 @@ fn toolpath_phase(
         ));
         return Ok(vec![]);
     }
-    // The job's material: the doors' bounding box, one door's thickness. The job's type and
-    // units are not given — the design keeps what it holds.
-    // The form's material, when it isn't the job's, goes with it, before the toolpaths read it.
-    let mut job = routing::job_setup(spec);
-    if let Some(to) = changed {
-        job["material_name"] = json!(to.name);
+    // The job, when the doors need it changed, before the toolpaths read it.
+    if let Some(job) = job {
+        run("routing.job_setup", job)?;
     }
-    run("routing.job_setup", &job)?;
     // The bits: the form owns their sizes; what the user set beside them stays.
     for (cmd, params) in &tools.calls {
         run(cmd, params)?;
@@ -181,14 +176,22 @@ fn toolpath_phase(
 
 /// The one entry: read the form, check it, remove the last run's doors, build these.
 fn build(p: &Value) -> Result<Value, PluginError> {
-    let spec = generator::Spec::from_form(p)?;
-    let warnings = spec.check()?;
+    let mut spec = generator::Spec::from_form(p)?;
+    let mut warnings = spec.check()?;
+    // The design's job, which the doors run from the corner of.
+    let held = if spec.toolpaths { run("routing.job_setup", &json!({}))? } else { Value::Null };
+    spec.corner = routing::job_corner(&held);
+    if spec.toolpaths {
+        warnings.extend(routing::job_warnings(&spec, &held));
+        warnings.extend(routing::gap_warning(spec.part_gap, spec.profile_bit, spec.door_count(), routing::show));
+    }
     let mut plan = generator::plan(&spec, warnings);
-    // The design's routing job, read once: the toolpaths this plugin made last run are
-    // removed here, and its tools are what the toolpath phase adds to or edits.
-    let list = if spec.toolpaths { Some(run("routing.list", &json!({}))?) } else { None };
+    // The design's routing, read once: the toolpaths this plugin made last run are removed here,
+    // and its tools are what the toolpath phase adds to or edits.
+    let routed = run("routing.list", &json!({}))?;
+    let list = spec.toolpaths.then_some(&routed);
     // The job's material, and the form's when it picks another: only toolpaths are cut in it.
-    let (job, changed) = if let Some(list) = &list {
+    let (job, changed) = if let Some(list) = list {
         let database = run("routing.material.list", &json!({}))?;
         let job = Material::of_job(list, &database);
         let changed = materials::picked(p, &job, &database);
@@ -198,14 +201,20 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     };
     let own = routing::own_bits(&spec);
     let used: Vec<String> = own.iter().map(|b| b.name.clone()).collect();
-    let owned = if let Some(list) = &list {
+    let owned = if let Some(list) = list {
         let library = run("routing.library.list", &own_bits::starter_library())?;
         own_bits::plan_bits(&own, list, &library, changed.as_ref().unwrap_or(&job), machine_of(list))
     } else {
         BitPlan::default()
     };
-    if let Some(list) = &list {
-        remove_stale(list)?;
+    // The job as the doors need it, and the form's material when it isn't the job's.
+    let mut job_call = if spec.toolpaths { routing::job_setup_call(&spec, &held) } else { None };
+    if let Some(to) = &changed {
+        job_call.get_or_insert_with(|| json!({}))["material_name"] = json!(to.name);
+    }
+    let removed = remove_stale(&routed)?;
+    if !spec.toolpaths && !removed.is_empty() {
+        plan.warnings.push(format!("the last run's toolpaths were removed with the doors they cut: {}", removed.join(", ")));
     }
     cleanup()?;
     for d in &plan.parameters {
@@ -218,8 +227,8 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     for (cmd, params) in &plan.commands {
         run(cmd, params)?;
     }
-    let toolpaths = match &list {
-        Some(_) => toolpath_phase(&owned, changed.as_ref(), &spec, &mut plan.warnings)?,
+    let toolpaths = match list {
+        Some(_) => toolpath_phase(&owned, job_call.as_ref(), &spec, &mut plan.warnings)?,
         None => vec![],
     };
     if !toolpaths.is_empty() {
@@ -227,8 +236,10 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     }
     // Said only when the job was changed: a run short of commands skips its toolpaths.
     let changed = changed.filter(|_| !toolpaths.is_empty());
-    if let (Some(to), Some(list)) = (&changed, &list) {
-        plan.warnings.extend(materials::change_warning(&job, to, list, |n| routing::OURS.contains(&n)));
+    if let (Some(to), Some(list)) = (&changed, list) {
+        plan.warnings.extend(materials::change_warning(&job, to, list, |n| {
+            list["toolpaths"].as_array().into_iter().flatten().any(|t| t["name"] == n && routing::is_ours(t))
+        }));
     }
     let material = changed.as_ref().unwrap_or(&job);
     Ok(json!({
