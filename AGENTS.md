@@ -39,3 +39,9 @@ Every change to this repository is tracked and reviewed in this repository's Git
   merge commit.
 - An issue stays open while any of its findings is open. If a finding moves to a new issue, link
   that issue, then close.
+
+## Shared files
+
+`src/materials.rs` and `src/own_bits.rs` are copied from the Lightbox Frame plugin (`CAMCarve/lightbox`). Change
+them there first, then copy them here. `tools/check-shared.sh`, which CI runs, fails while a copy differs
+from that repository's `main`.
